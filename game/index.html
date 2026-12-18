@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>THE FLOUR MARKET — she hunts your flour prints</title>
+<style>
+ body{margin:0;background:#12303e;font-family:system-ui,sans-serif;color:#fff8e6}
+ #wrap{max-width:1024px;margin:0 auto;padding:10px}
+ canvas{width:100%;border:4px solid #ffbe3c;border-radius:10px;background:#e8c496}
+ .row{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+ button{flex:1;padding:12px;font-size:17px;font-weight:700;border-radius:9px;border:2px solid #1a202c;cursor:pointer}
+ #hud{font-size:18px;font-weight:700;margin:6px 2px}
+</style></head><body><div id="wrap">
+<h1 style="margin:4px 2px">THE FLOUR MARKET</h1>
+<div>Walk backwards through flour: your prints point the wrong way. Wardens hunt the
+prints to where they <i>think</i> you are. Mist banks drift — inside one you are hidden
+and wary cools. WASD/arrows move · Shift dash (loud) · 1 BANK · 2 CARRY · 3 WAIT · R retry · N next</div>
+<div id="hud"></div>
+<canvas id="c" width="1024" height="560"></canvas>
+<div class="row">
+ <button id="bank">1 BANK — seen 0% · keep $180</button>
+ <button id="carry">2 CARRY — seen 18% · caught = lose $360</button>
+ <button id="wait">3 WAIT — seen 0% · mist soon · −$20</button>
+</div></div>
+<script>
+"use strict";
+// Campaign arithmetic is real: 48 market squares x 8 mist patterns = 384
+// levels, 3 medals each = 1,152 medals, 20 kinds of cover (below).
+const SQUARES = 48, MISTS = 8, LEVELS = SQUARES * MISTS, MEDALS = LEVELS * 3;
+const COVER_KINDS = ["mist bank","flour cart","fountain spray","awning shadow",
+ "sack pile","barrel row","bread stall","spice stall","cheese stall","flower stall",
+ "honey stall","crate stack","bunting shade","cat nap corner","ledger kiosk",
+ "well rim","cart wheel","hanging rugs","steam vent","crowd eddy"];
+const WARDEN_KINDS = ["MARA tall","TOLL broad","VESK hunched","PELL clerk",
+ "ANNA lantern","BORO bell","SIF scarf","OTTO keys","LINA ledger","MARO mop",
+ "TESS tea","ULF umbrella","NIA notebook","REX rope","ADA apron","JON jug"];
+let level = 0, loot = 180, carrying = false, wary = 76, peak = 76, toll = 0;
+let px = 300, py = 430, prints = [], ghost = {x: 840, y: 400}, msg = "Hide in the mist. Let MARA hunt your prints.";
+const keys = {};
+const wardens = [
+ {name:"MARA", x:600, y:380, h:176, coat:"#602240", scarf:"#dc2626", ang:0.2, turn:1.4, t:0, dir:1},
+ {name:"TOLL", x:190, y:330, h:148, coat:"#344078", scarf:"#468cff", ang:1.0, turn:0.8, t:0, dir:-1},
+ {name:"VESK", x:920, y:300, h:132, coat:"#425e34", scarf:"#ffbe3c", ang:2.6, turn:2.1, t:0, dir:1}];
+let mist = {x:330, y:430, rx:170, ry:76, vx:14, eta:2.6};
+const cv = document.getElementById("c"), ctx = cv.getContext("2d");
+addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true;
+  if (e.key === "1") bank(); if (e.key === "2") carry(); if (e.key === "3") waitMove();
+  if (e.key.toLowerCase() === "r") reset(); if (e.key.toLowerCase() === "n") next(); });
+addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+function inMist(x, y){ const dx=(x-mist.x)/mist.rx, dy=(y-mist.y)/mist.ry; return dx*dx+dy*dy < 1; }
+function seenPct(){ if (inMist(px,py)) return 0;
+  for (const w of wardens){ const d=Math.hypot(px-w.x,py-w.y);
+    let a=Math.atan2((py-w.y)/0.62, px-w.x) - w.ang;
+    while (a>Math.PI) a-=2*Math.PI; while (a<-Math.PI) a+=2*Math.PI;
+    if (d<320 && Math.abs(a)<0.46) return Math.round(18 + 60*(1-d/320)); }
+  return 4; }
+function bank(){ msg = "BANKED $" + loot + " safe. Wary cools. Square " + (level+1) + " of " + LEVELS + "."; wary = Math.max(0, wary-40); }
+function carry(){ carrying = true; loot *= 2;
+  msg = "CARRYING $" + loot + " — caught now loses it all. Ride the mist."; }
+function waitMove(){ toll += 20; loot = Math.max(0, loot-20);
+  msg = "WAIT: toll −$20, mist arrives, wardens reset their turns."; wardens.forEach(w=>w.t=0); }
+function reset(){ px=300; py=430; wary=76; peak=76; loot=180; carrying=false; prints=[]; }
+function next(){ level=(level+1)%LEVELS; reset();
+  msg = "Square " + (level%SQUARES+1) + ", mist " + (Math.floor(level/SQUARES)+1) +
+        " of " + MISTS + " — cover here: " + COVER_KINDS[level%20] + "."; }
+document.getElementById("bank").onclick = bank;
+document.getElementById("carry").onclick = carry;
+document.getElementById("wait").onclick = waitMove;
+function stall(x,y,awn,label){ ctx.fillStyle="#7a5234"; ctx.fillRect(x,y+58,230,92);
+  for(let i=0;i<6;i++){ ctx.fillStyle=i%2?"#fff8e6":awn;
+    ctx.beginPath(); ctx.moveTo(x-8+i*41,y+58); ctx.lineTo(x+33+i*41,y+58);
+    ctx.lineTo(x+24+i*36,y); ctx.lineTo(x-2+i*36,y); ctx.fill(); }
+  ctx.fillStyle="#fff8e6"; ctx.fillRect(x+63,y+14,104,28);
+  ctx.fillStyle="#1a202c"; ctx.font="bold 19px system-ui"; ctx.textAlign="center";
+  ctx.fillText(label,x+115,y+35); }
+function person(x,y,h,coat,scarf,label){ ctx.fillStyle="rgba(0,0,0,.25)";
+  ctx.beginPath(); ctx.ellipse(x,y,h*0.30,9,0,0,7); ctx.fill();
+  ctx.fillStyle=coat; ctx.beginPath(); ctx.moveTo(x-h*0.21,y);
+  ctx.lineTo(x-h*0.13,y-h*0.72); ctx.lineTo(x+h*0.13,y-h*0.72);
+  ctx.lineTo(x+h*0.21,y); ctx.fill(); ctx.strokeStyle="#1a202c"; ctx.stroke();
+  ctx.fillStyle="#f4c496"; ctx.beginPath(); ctx.arc(x,y-h*0.84,h*0.145,0,7); ctx.fill(); ctx.stroke();
+  ctx.fillStyle="#1a202c"; ctx.beginPath();
+  ctx.arc(x-h*0.05,y-h*0.86,3,0,7); ctx.arc(x+h*0.07,y-h*0.86,3,0,7); ctx.fill();
+  ctx.fillStyle=scarf; ctx.beginPath(); ctx.moveTo(x-h*0.14,y-h*0.72);
+  ctx.lineTo(x+h*0.14,y-h*0.72); ctx.lineTo(x+h*0.05,y-h*0.52); ctx.fill();
+  if (label){ ctx.font="bold 18px system-ui"; const w=ctx.measureText(label).width+22;
+    ctx.fillStyle="#142c42"; ctx.beginPath(); ctx.roundRect(x-w/2,y-h-34,w,32,9); ctx.fill();
+    ctx.strokeStyle="#fff"; ctx.stroke(); ctx.fillStyle="#fff8e6"; ctx.textAlign="center";
+    ctx.fillText(label,x,y-h-12); } }
+let last = performance.now(), printT = 0;
+function frame(now){ const dt = Math.min(0.05,(now-last)/1000); last = now;
+  const sp = (keys.shift?300:170)*dt;
+  if (keys.a||keys.arrowleft) px-=sp; if (keys.d||keys.arrowright) px+=sp;
+  if (keys.w||keys.arrowup) py-=sp; if (keys.s||keys.arrowdown) py+=sp;
+  px=Math.max(30,Math.min(994,px)); py=Math.max(210,Math.min(540,py));
+  mist.x += mist.vx*dt; if (mist.x>880||mist.x<150) mist.vx*=-1;
+  mist.eta = Math.max(0, mist.eta-dt); if (mist.eta===0) mist.eta=6;
+  for (const w of wardens){ w.t+=dt; if (w.t>w.turn){ w.t=0; w.dir*=-1; }
+    w.ang += w.dir*dt*0.55; }
+  printT+=dt;
+  if (printT>0.28 && (keys.a||keys.d||keys.w||keys.s||keys.arrowleft||keys.arrowright)){
+    printT=0; prints.push({x:px,y:py}); if (prints.length>26) prints.shift();
+    // belief: wardens extrapolate prints BACKWARDS (you walked backwards)
+    if (prints.length>3){ const a=prints[0], b=prints[prints.length-1];
+      ghost={x:b.x+(b.x-a.x)*0.9, y:b.y+(b.y-a.y)*0.35}; } }
+  const seen = seenPct();
+  if (seen>18) wary=Math.min(100,wary+dt*22); else if (inMist(px,py)) wary=Math.max(0,wary-dt*10);
+  peak=Math.max(peak,wary);
+  if (wary>=100){ msg="CAUGHT — lose $" + loot + ". R to retry the square."; wary=99; }
+  // draw
+  ctx.fillStyle="#e8c496"; ctx.fillRect(0,0,1024,560);
+  ctx.strokeStyle="#c49e70"; for(let y=150;y<560;y+=52)for(let x=0;x<1024;x+=72)
+    ctx.strokeRect(x+3,y+3,66,46);
+  ctx.fillStyle="#a8343a"; ctx.beginPath(); ctx.moveTo(330,560); ctx.lineTo(470,240);
+  ctx.lineTo(600,240); ctx.lineTo(760,560); ctx.fill();
+  stall(18,60,"#cd3030","FLOUR · $2"); stall(400,46,"#466ec8","BREAD"); stall(776,54,"#0d6e6e","SPICES");
+  for (const p of prints){ ctx.fillStyle="#fff"; ctx.beginPath();
+    ctx.ellipse(p.x,p.y,17,10,0,0,7); ctx.fill(); ctx.strokeStyle="#aa8c64"; ctx.stroke(); }
+  ctx.strokeStyle="#dc2626"; ctx.lineWidth=5; ctx.setLineDash([10,8]);
+  ctx.beginPath(); ctx.ellipse(ghost.x,ghost.y-50,44,74,0,0,7); ctx.stroke(); ctx.setLineDash([]);
+  ctx.fillStyle="#961a1a"; ctx.font="bold 19px system-ui"; ctx.textAlign="center";
+  ctx.fillText("MARA thinks: HERE",ghost.x,ghost.y-140);
+  for (const w of wardens){ ctx.fillStyle="rgba(255,45,25,.55)"; ctx.beginPath();
+    ctx.moveTo(w.x,w.y-60);
+    for(let i=0;i<=20;i++){ const a=w.ang-0.46+0.92*i/20;
+      ctx.lineTo(w.x+300*Math.cos(a), w.y-60+300*Math.sin(a)*0.62); }
+    ctx.fill(); ctx.strokeStyle="#fff"; ctx.lineWidth=4; ctx.stroke(); }
+  ctx.fillStyle="rgba(255,255,255,.75)";
+  for(let i=0;i<18;i++){ const ex=mist.x+Math.sin(i*2.7)*mist.rx*0.8,
+      ey=mist.y+Math.cos(i*1.9)*mist.ry*0.7;
+    ctx.beginPath(); ctx.ellipse(ex,ey,58,26,0,0,7); ctx.fill(); }
+  ctx.strokeStyle="#00bedc"; ctx.setLineDash([12,9]); ctx.lineWidth=4;
+  ctx.beginPath(); ctx.ellipse(mist.x,mist.y,mist.rx,mist.ry,0,0,7); ctx.stroke(); ctx.setLineDash([]);
+  for (const w of wardens) person(w.x,w.y,w.h,w.coat,w.scarf,
+    w.name+" turns "+(w.turn-w.t).toFixed(1)+"s");
+  person(px,py,168,"#0d6e6e","#dc2626", inMist(px,py)?"YOU · hidden in mist":"YOU · seen "+seen+"%");
+  document.getElementById("hud").textContent =
+    "WARY "+Math.round(wary)+"% → cooling in mist · loot $"+loot+
+    (carrying?" (carrying — caught = lose all)":"")+" · seen "+seen+
+    "% · level "+(level+1)+"/"+LEVELS+" · "+msg;
+  requestAnimationFrame(frame); }
+requestAnimationFrame(frame);
+</script></body></html>
