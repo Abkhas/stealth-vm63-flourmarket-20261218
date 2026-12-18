@@ -241,6 +241,12 @@ def shot1():
     stall(d, 776, 112, 230, TEAL, "SPICES", [(230,120,40),(190,50,50),(240,180,60)])
     stall(d, 400, 104, 224, (70,110,200), "BREAD", [(230,170,90),(210,140,70),(250,200,120)])
     bunting(d)
+    # EXIT gate, far right: the goal, plainly shown
+    d.rectangle([946, 250, 1024, 470], fill=(30, 90, 90), outline=INK, width=4)
+    d.rectangle([962, 320, 1012, 470], fill=(255, 236, 170), outline=INK, width=3)
+    d.polygon([(940, 252), (985, 206), (1030, 252)], fill=(150, 40, 40), outline=INK)
+    rr(d, [946, 262, 1024, 302], 7, GOLD, INK, 3)
+    text(d, (985, 282), "EXIT →", F(26), INK, "mm")
     barrel(d, 262, 300); barrel(d, 716, 318)
     sack(d, 292, 372, 1.05, "FLOUR"); sack(d, 352, 398, 0.9)
     sack(d, 806, 386, 1.1, "FLOUR"); sack(d, 868, 410, 0.95); sack(d, 838, 330, 0.8)
@@ -257,7 +263,7 @@ def shot1():
     # wardens + cones (cone first, under bodies)
     cone(img, 612, 392, 0.18, 300)                    # MARA -> ghost
     cone(img, 196, 330, 0.95, 210, col=(255, 150, 30))  # TOLL down-right
-    cone(img, 930, 300, 2.55, 190, col=(255, 150, 30))  # VESK left-down
+    cone(img, 872, 300, 2.55, 190, col=(255, 150, 30))  # VESK left-down
     d = ImageDraw.Draw(img, "RGBA")
     footprints(d, [(330,470),(430,520),(545,528),(650,492),(745,452),(822,430)])
     for i in range(28):
@@ -266,10 +272,10 @@ def shot1():
                 (gx+44*math.cos(a0+0.12), gy-58+74*math.sin(a0+0.12))], fill=RED, width=5)
     person(d, 196, 412, 148, (52,64,120), (70,140,255), "cap", face=1, broad=1.45, lantern=True)   # TOLL broad
     person(d, 612, 470, 176, (96,34,64), RED, "tall", face=1)                                       # MARA tall
-    person(d, 930, 382, 132, (66,96,52), GOLD, "hood", face=-1, hunch=1)                            # VESK hunched
-    chip(d, 196, 232, "TOLL looks away 0.8s")
-    chip(d, 612, 262, "MARA turns 1.4s")
-    chip(d, 930, 222, "VESK turns 2.1s")
+    person(d, 872, 382, 132, (66,96,52), GOLD, "hood", face=-1, hunch=1)                            # VESK hunched
+    chip(d, 196, 232, "TOLL wary 12% · away 0.8s")
+    chip(d, 612, 262, "MARA wary 76% · turns 1.4s")
+    chip(d, 880, 222, "VESK wary 31% · turns 2.1s")
     chip(d, 820, 300, "MARA thinks: HERE", (150, 26, 26))
     # player in mist, left-centre, big
     mist(img, 330, 462, 168, 74, "MIST → stall in 2.6s", label_dx=-84)
@@ -282,7 +288,7 @@ def shot1():
     d.ellipse([392, 486, 430, 524], fill=GOLD, outline=INK, width=3)
     text(d, (411, 505), "$", F(26), INK, "ma")
     headline(d, "SHE HUNTS YOUR FLOUR PRINTS — YOU ARE NOT THERE",
-             "Walk backwards through flour: your prints point the wrong way · seen 18%")
+             "Walk backwards through flour to the EXIT unseen · prints point the wrong way · seen 18%")
     rail(d)
     return img
 
